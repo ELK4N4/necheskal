@@ -32,7 +32,6 @@ function App() {
   const [selectedPropertyId, setSelectedPropertyId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [reportInput, setReportInput] = useState<{ clientRequest: string; proposalText: string } | null>(null);
-
   useEffect(() => {
     const onError = (event: ErrorEvent) => console.error("Application error", event.error ?? event.message);
     const onRejection = (event: PromiseRejectionEvent) => console.error("Application promise rejected", event.reason);
@@ -126,8 +125,8 @@ function App() {
             apiKey={apiKey} setApiKey={setApiKey}
             clientRequest={clientRequest} setClientRequest={setClientRequest}
             proposalText={proposalText} setProposalText={setProposalText}
-            running={running} stage={stage} report={report} error={error}
-            inputChanged={inputChanged} onRun={handleRun} onOpenProperty={openProperty}
+             running={running} stage={stage} report={report} error={error}
+             inputChanged={inputChanged} onRun={handleRun} onOpenProperty={openProperty}
           />
         ) : (
           <CatalogPage
@@ -188,7 +187,6 @@ function ReviewPage(props: {
               <button className="button button-primary" type="submit" disabled={!ready}>
                 {props.running ? <><span className="spinner" />בודק הצעה...</> : <><Icon name="spark" />הרצת בדיקה<Icon name="arrow" /></>}
               </button>
-              <span className="action-hint"><Icon name="clock" /> בדרך כלל פחות מדקה</span>
             </div>
             {props.running && props.stage && <StageProgress stage={props.stage} />}
           </form>
@@ -204,25 +202,28 @@ function StageProgress({ stage }: { stage: AnalysisStage }) {
   return <div className="stage-progress" aria-live="polite">{stages.map((item, index) => <div className={index < current ? "stage done" : index === current ? "stage current" : "stage"} key={item.id}><span>{index < current ? <Icon name="check" /> : String(index + 1).padStart(2, "0")}</span>{item.label}</div>)}</div>;
 }
 
-function ReportView({ report, onOpenProperty }: { report: AnalysisReport; onOpenProperty: (id: string) => void }) {
+function ReportView({ report, onOpenProperty }: {
+  report: AnalysisReport;
+  onOpenProperty: (id: string) => void;
+}) {
   const labelClass = report.recommendation.label === "מוכן לאישור" ? "recommendation-ready" : report.recommendation.label === "לא לאשר" ? "recommendation-stop" : "recommendation-review";
   return <section className="report-section">
      <div className="report-title"><div><h2>דוח בדיקת הצעה</h2><p>השוואת ההצעה מול המאגר ודרישות הלקוח</p></div><span className="report-property">נכס <button onClick={() => onOpenProperty(report.property.propertyId)}>{report.property.propertyId}<Icon name="external" /></button></span></div>
-    <div className={`recommendation-card ${labelClass}`}><div className="recommendation-icon"><Icon name={report.recommendation.label === "מוכן לאישור" ? "check" : "alert"} /></div><div className="recommendation-main"><span className="recommendation-overline">המלצה למנהל</span><h3>{report.recommendation.label}</h3><p>{report.recommendation.summary}</p></div><div className="recommendation-note"><Icon name="info" /> ההמלצה אינה החלטה סופית</div></div>
-    <div className="report-grid">
-      <ComparisonTable title="הצעה מול המאגר" subtitle="בדיקת נתוני המתווך מול רשומת הנכס" rows={report.databaseComparisons} kind="database" />
-      <ComparisonTable title="הצעה מול דרישות הלקוח" subtitle="בדיקת הדרישות מול פרטי ההצעה" rows={report.requirementComparisons} kind="requirements" />
+     <div className="report-grid">
+       <ComparisonTable title="הצעה מול המאגר" subtitle="בדיקת נתוני המתווך מול רשומת הנכס" rows={report.databaseComparisons} kind="database" />
+       <ComparisonTable title="הצעה מול דרישות הלקוח" subtitle="בדיקת הדרישות מול פרטי ההצעה" rows={report.requirementComparisons} kind="requirements" />
     </div>
     <div className="insight-grid">
       <InsightCard title="נקודות חוזקה" icon="check" items={report.recommendation.strengths} empty="לא זוהו נקודות חוזקה." />
-      <InsightCard
-        title="פערים ונקודות לבדיקה"
-        icon="alert"
-        items={buildIssueItems(report)}
-        empty="לא זוהו פערים או נקודות לבדיקה."
-      />
-    </div>
-  </section>;
+        <InsightCard
+         title="פערים ונקודות לבדיקה"
+         icon="alert"
+         items={buildIssueItems(report)}
+         empty="לא זוהו פערים או נקודות לבדיקה."
+       />
+     </div>
+     <div className={`recommendation-card ${labelClass}`}><div className="recommendation-icon"><Icon name={report.recommendation.label === "מוכן לאישור" ? "check" : "alert"} /></div><div className="recommendation-main"><span className="recommendation-overline">המלצה למנהל</span><h3>{report.recommendation.label}</h3><p>{report.recommendation.summary}</p></div><div className="recommendation-note"><Icon name="info" /> ההמלצה אינה החלטה סופית</div></div>
+   </section>;
 }
 
 function buildIssueItems(report: AnalysisReport): string[] {
@@ -259,7 +260,9 @@ function buildIssueItems(report: AnalysisReport): string[] {
   return issues;
 }
 
-function ComparisonTable({ title, subtitle, rows, kind }: { title: string; subtitle: string; rows: DatabaseComparison[] | RequirementComparison[]; kind: "database" | "requirements" }) {
+function ComparisonTable({ title, subtitle, rows, kind }: {
+  title: string; subtitle: string; rows: DatabaseComparison[] | RequirementComparison[]; kind: "database" | "requirements";
+}) {
   return <section className="panel comparison-panel"><div className="comparison-heading"><div><h3>{title}</h3><p>{subtitle}</p></div><span className="row-count">{String(rows.length).padStart(2, "0")} פרמטרים</span></div>
     <div className="comparison-list">
       {rows.map((row, index) => {
@@ -270,7 +273,7 @@ function ComparisonTable({ title, subtitle, rows, kind }: { title: string; subti
         const sourceQuote = kind === "database" ? db!.proposalQuote : req!.requestQuote;
         const otherValue = kind === "database" ? db!.databaseValue : req!.requestedValue;
         return <details className="comparison-row" key={`${row.field}-${index}`}>
-          <summary><span className="comparison-name">{FIELD_LABELS[row.field] ?? row.field}<small>{row.field}</small></span><span className="comparison-values"><b>{formatValue(proposalValue)}</b><i>{kind === "database" ? "מול" : operatorLabel(req!.operator)}</i><b>{formatValue(otherValue)}</b></span><StatusBadge status={status} preferenceMismatch={Boolean(req && req.importance === "preference" && status === "mismatch")} /><span className="expand-icon"><Icon name="chevron" /></span></summary>
+          <summary><span className="comparison-name">{FIELD_LABELS[row.field] ?? row.field}</span><span className="comparison-values"><b>{formatValue(proposalValue)}</b><i>{kind === "database" ? "מול" : operatorLabel(req!.operator)}</i><b>{formatValue(otherValue)}</b></span><StatusBadge status={status} preferenceMismatch={Boolean(req && req.importance === "preference" && status === "mismatch")} /><span className="expand-icon"><Icon name="chevron" /></span></summary>
           <div className="row-detail"><div><small>{kind === "database" ? "ציטוט מהצעת המתווך" : "ציטוט מבקשת הלקוח"}</small><p>״{sourceQuote ?? "לא צוין בהצעת המתווך"}״</p></div><div><small>{kind === "database" ? "ערך ברשומת המאגר" : `חשיבות: ${req!.importance === "must" ? "חובה" : "העדפה"}`}</small><p>{kind === "database" ? formatValue(otherValue) : formatValue(req!.requestedValue)}</p></div></div>
         </details>;
       })}
@@ -283,8 +286,10 @@ function StatusBadge({ status, preferenceMismatch = false }: { status: string; p
   return <span className={`status-badge status-${status}${preferenceMismatch ? " status-preference" : ""}`}><i />{labels[status] ?? status}</span>;
 }
 
-function InsightCard({ title, icon, items, empty }: { title: string; icon: string; items: Array<string | { text: string; evidence: string }>; empty: string }) {
-  return <section className="insight-card"><h3><span className={`insight-icon insight-${icon}`}><Icon name={icon} /></span>{title}<small>{String(items.length).padStart(2, "0")}</small></h3>{items.length ? <ul>{items.map((item, index) => <li key={index}>{typeof item === "string" ? item : `${item.text} — ״${item.evidence}״`}</li>)}</ul> : <p className="empty-note">{empty}</p>}</section>;
+function InsightCard({ title, icon, items, empty }: {
+  title: string; icon: string; items: Array<string | { text: string; evidence: string }>; empty: string;
+}) {
+  return <section className="insight-card"><h3><span className={`insight-icon insight-${icon}`}><Icon name={icon} /></span>{title}<small>{String(items.length).padStart(2, "0")}</small></h3>{items.length ? <ol className="insight-list">{items.map((item, index) => <li key={index}><span className="insight-list-number">{String(index + 1).padStart(2, "0")}</span><span className="insight-list-text">{typeof item === "string" ? item : `${item.text} — ״${item.evidence}״`}</span></li>)}</ol> : <p className="empty-note">{empty}</p>}</section>;
 }
 
 function CatalogPage({ properties, query, setQuery, selectedPropertyId, setSelectedPropertyId }: {
