@@ -95,24 +95,30 @@ databaseComparisons ו-requirementComparisons הם נתוני הטבלאות ש�
           managerComment: item.note,
         })),
       });
+  const recommendationFacts = {
+    databaseComparisons,
+    requirementComparisons,
+    unparsedRequests: validatedRequirements.unparsedRequests,
+    unverifiedClaims: proposal.unverifiedClaims,
+  };
   let modelRecommendation = await requestStructured(
     client, model, recommendationPrompt, recommendationInput,
     RecommendationSchema, "recommendation",
   );
-  if (!hasConsistentRecommendationSummary(modelRecommendation.label, modelRecommendation.summary)) {
+  if (!isRecommendationConsistent(modelRecommendation, recommendationFacts, relevantManagerNotes)) {
     modelRecommendation = await requestStructured(
       client,
       model,
       `${recommendationPrompt}
 
-בתשובה הקודמת התווית והסיכום לא תאמו. תקן את ההמלצה כך שהתווית והסיכום יתארו אותה מסקנה, בלי לשנות את הממצאים או להוסיף עובדות.`,
+בתשובה הקודמת ההמלצה לא תאמה לממצאים הפתוחים ולהערות המנהל. תקן את התווית והסיכום כך שישקפו את כל הממצאים שעדיין פתוחים, בלי לשנות את הממצאים או להוסיף עובדות.`,
       JSON.stringify({ recommendation: modelRecommendation, facts: JSON.parse(recommendationInput) }),
       RecommendationSchema,
       "recommendation_consistency",
     );
-    if (!hasConsistentRecommendationSummary(modelRecommendation.label, modelRecommendation.summary)) {
-      throw new Error("invalid_recommendation");
-    }
+  }
+  if (!isRecommendationConsistent(modelRecommendation, recommendationFacts, relevantManagerNotes)) {
+    throw new Error("invalid_recommendation");
   }
 
   return {
@@ -126,23 +132,100 @@ databaseComparisons ו-requirementComparisons הם נתוני הטבלאות ש�
   };
 }
 
-function hasConsistentRecommendationSummary(
-  label: ValidatedRecommendation["label"],
-  summary: string,
+export function isRecommendationConsistent(
+  recommendation: ValidatedRecommendation,
+  facts: {
+    databaseComparisons: ReturnType<typeof compareProposalToDatabase>;
+    requirementComparisons: ReturnType<typeof evaluateProposalAgainstRequirements>;
+    unparsedRequests: z.infer<typeof RequirementsExtractionSchema>["unparsedRequests"];
+    unverifiedClaims: UnverifiedProposalClaim[];
+  },
+  managerNotes: ManagerReviewNote[],
 ): boolean {
+  const { label, summary } = recommendation;
   const normalized = summary.trim();
   if (!normalized) return false;
 
+  const hasActiveIssue = buildActiveRecommendationIssues(facts, managerNotes).length > 0;
+  if (label === "מוכן לאישור" && hasActiveIssue) return false;
+  if (label !== "מוכן לאישור" && !hasActiveIssue) return false;
+
   switch (label) {
     case "נדרש בירור":
-      return /בירור|לבדוק|בדיקה|לברר|לא אומת|לא ניתן לאמת|חסר מידע|פתוח/i.test(normalized)
-        && !/אין (?:פערים|שאלות פתוחות|מה לברר)|ללא (?:פערים|צורך בבירור)|תואמת? במלוא(?:ה|ם)/i.test(normalized);
+      return !/אין (?:פערים|שאלות פתוחות|מה לברר)|ללא (?:פערים|צורך בבירור)|תואמת? במלוא(?:ה|ם)/i.test(normalized);
     case "מוכן לאישור":
       return !/נדרש בירור|דורש בירור|צריך לברר|צריך לבדוק|לא אומת|לא ניתן לאמת|חסר מידע|פער פתוח/i.test(normalized);
     case "לא לאשר":
-      return /לא לאשר|לא עומד|אינה מתקיימת|אינו מתקיים|סתירה|נכשל|נדחה/i.test(normalized)
-        && !/מוכן לאישור|עומד בכל הדרישות|תואמת? במלוא(?:ה|ם)/i.test(normalized);
+      return facts.databaseComparisons.some((item) => item.status === "mismatch")
+        || facts.requirementComparisons.some((item) => item.status === "mismatch");
   }
+}
+
+function buildActiveRecommendationIssues(
+  facts: {
+    databaseComparisons: ReturnType<typeof compareProposalToDatabase>;
+    requirementComparisons: ReturnType<typeof evaluateProposalAgainstRequirements>;
+    unparsedRequests: z.infer<typeof RequirementsExtractionSchema>["unparsedRequests"];
+    unverifiedClaims: UnverifiedProposalClaim[];
+  },
+  managerNotes: ManagerReviewNote[],
+): string[] {
+  const issues = [
+    ...facts.databaseComparisons
+      .filter((item) => item.status !== "match")
+      .map((item) => `${recommendationFieldLabel(item.field)} — ${recommendationIssueText(item.status)}`),
+    ...facts.requirementComparisons
+      .filter((item) => item.status !== "match")
+      .map((item) => `${recommendationFieldLabel(item.field)} — ${recommendationIssueText(item.status)} (${item.importance})`),
+    ...facts.unparsedRequests.map((item) => `${item.quote} — ${item.reason}`),
+    ...facts.unverifiedClaims.map((item) => `${item.claim} — ${item.quote}`),
+  ];
+
+  const activeIssues = [...issues];
+  for (const note of managerNotes) {
+    const finding = normalizeRecommendationFinding(`${note.finding} ${note.note}`);
+    if (!finding) continue;
+    const index = activeIssues.findIndex((issue) => {
+      const normalizedIssue = normalizeRecommendationFinding(issue);
+      const overlappingTokens = normalizedIssue.split(" ").filter((token) =>
+        token.length > 2 && finding.split(" ").includes(token)
+      );
+      return normalizedIssue.includes(finding)
+        || finding.includes(normalizedIssue)
+        || (overlappingTokens.length >= 2 && overlappingTokens.length / normalizedIssue.split(" ").length >= 0.5);
+    });
+    if (index >= 0) activeIssues.splice(index, 1);
+  }
+  return activeIssues;
+}
+
+function recommendationIssueText(status: string): string {
+  switch (status) {
+    case "missing": return "חסר בהצעה";
+    case "mismatch": return "פער בין הנתונים";
+    case "unknown": return "לא ניתן לאמת";
+    default: return status;
+  }
+}
+
+function recommendationFieldLabel(field: string): string {
+  const labels: Record<string, string> = {
+    propertyId: "מזהה הנכס",
+    city: "עיר",
+    price: "מחיר",
+    rooms: "מספר חדרים",
+    areaSqm: "שטח",
+    floor: "קומה",
+    elevator: "מעלית",
+    parking: "חניה",
+    safeRoom: "ממ״ד",
+    accessibility: "נגישות",
+  };
+  return labels[field] ?? field;
+}
+
+function normalizeRecommendationFinding(value: string): string {
+  return value.toLocaleLowerCase("he-IL").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 }
 
 export function buildRecommendationSummary(

@@ -71,6 +71,21 @@ describe("recommendation decision rules", () => {
     expect(deriveRecommendationLabel(facts)).toBe("לא לאשר");
   });
 
+  it("does not require clarification for persuasion language when there are no factual issues", () => {
+    const facts: RecommendationFacts = {
+      databaseComparisons: [
+        { field: "city", status: "match", proposalValue: "רמת גן", databaseValue: "רמת גן" },
+        { field: "rooms", status: "match", proposalValue: 4, databaseValue: 4 },
+      ],
+      requirementComparisons: [],
+      unparsedRequests: [],
+      // Persuasion language is intentionally not represented as an unverified claim.
+      unverifiedClaims: [],
+    };
+
+    expect(deriveRecommendationLabel(facts)).toBe("מוכן לאישור");
+  });
+
   it("requires clarification when a broker claim is explicitly linked to the mismatched field", () => {
     const facts: RecommendationFacts = {
       databaseComparisons: [{ field: "city", status: "mismatch", proposalValue: "רמת גן", databaseValue: "ירושלים" }],

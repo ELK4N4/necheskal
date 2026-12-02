@@ -91,6 +91,22 @@ describe("proposal schemas", () => {
     ]);
   });
 
+  it("does not classify a sales recommendation as an unverified property claim", () => {
+    const parsed = normalizeProposalExtraction({
+      proposalCount: 1,
+      readable: true,
+      propertyId: "DEMO-002",
+      propertyIdQuote: "DEMO-002",
+      fields: [{ field: "city", value: "רמת גן", quote: "הנכס ברמת גן" }],
+      unverifiedClaims: [],
+    });
+
+    expect(parsed.unverifiedClaims).toEqual([]);
+    expect(parsed.fields).toEqual([
+      { field: "city", value: "רמת גן", quote: "הנכס ברמת גן" },
+    ]);
+  });
+
   it("preserves an explicit canonical field link on an unverified claim", () => {
     const parsed = normalizeProposalExtraction({
       proposalCount: 1,
