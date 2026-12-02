@@ -13,8 +13,6 @@ import type { RequirementComparison } from "../domain/evaluateProposalAgainstReq
 import type { DatabaseComparison } from "../domain/compareProposalToDatabase";
 import {
   RecommendationSchema,
-  createRecommendationSummary,
-  deriveRecommendationLabel,
   type ValidatedRecommendation,
 } from "../domain/recommendation.schema";
 import { screenProposal } from "../domain/screenProposal";
@@ -52,9 +50,9 @@ export async function runAnalysis(
   onStage("extraction");
   const proposal = await requestStructured(
     client, model,
-    `נתח הצעת נדל״ן אחת בלבד והחזר JSON. צטט מילה במילה מתוך הטקסט. החזר propertyId, ציטוט מזהה, fields עבור שדות המאגר שנאמרו במפורש בלבד: propertyId, city, price, rooms, areaSqm, floor, elevator, parking, safeRoom, accessibility. בשדות מספריים price, rooms, areaSqm ו-floor, החזר value כמספר JSON בלבד ללא יחידות, מפרידי אלפים, מטבע או טקסט; לדוגמה, עבור "96 מ״ר" החזר value: 96, ועבור "3.5 חדרים" החזר value: 3.5. השאר quote כציטוט מדויק ורציף מההצעה. בשדות בוליאניים החזר true או false רק כאשר הטקסט קובע זאת במפורש, אחרת null וציטוט ריק. אל תמציא או תסיק נתונים.
+     `נתח הצעת נדל״ן אחת בלבד והחזר JSON. צטט מילה במילה מתוך הטקסט. החזר propertyId, ציטוט מזהה, fields עבור שדות המאגר שנאמרו במפורש בלבד: propertyId, city, price, rooms, areaSqm, floor, elevator, parking, safeRoom, accessibility. בשדות מספריים price, rooms, areaSqm ו-floor, החזר value כמספר JSON בלבד ללא יחידות, מפרידי אלפים, מטבע או טקסט; לדוגמה, עבור "96 מ״ר" החזר value: 96, ועבור "3.5 חדרים" החזר value: 3.5. השאר quote כציטוט מדויק ורציף מההצעה. בשדות בוליאניים החזר true או false רק כאשר הטקסט קובע זאת במפורש, אחרת null וציטוט ריק. אל תמציא או תסיק נתונים.
 
-  בנוסף, חלץ כל טענה מפורשת של המתווך שאי אפשר לאמת מול שדות המאגר, וכן כל הסבר או הצדקה לפער מול בקשת הלקוח, ב-unverifiedClaims. לכל פריט החזר claim, quote ו-field: שם שדה קנוני אחד מתוך רשימת השדות אם הטענה מסבירה פער מסוים; אם אין קשר ברור לשדה מסוים, החזר field:null. אל תסיק קשר ממילים כלליות בלבד. quote חייב להיות ציטוט מדויק. אל תמציא או תסיק עובדות. אם אין טענות או הסברים, החזר מערך ריק. החזר את כל המפתחות, כולל unverifiedClaims.`,
+   בנוסף, חלץ ל-unverifiedClaims רק טענות עובדתיות מפורשות על הנכס או הסברים עובדתיים לפער מול בקשת הלקוח, כאשר אין שדה במאגר שמאפשר לבדוק אותן. טענה עובדתית היא אמירה שאפשר עקרונית לבדוק כנכונה או כלא נכונה, כגון שנת בנייה, זהות קבלן, מצב שיפוץ, מרחק או סיבת מחיר. אל תכלול ניסוחי שכנוע, המלצות, קריאות לפעולה, הערכות ערך או דחיפות שאינן מציגות עובדה ניתנת לבדיקה, כגון "מומלץ לקבוע ביקור בהקדם", "הזדמנות מצוינת" או "כדאי לראות". אל תסמן ניסוח כזה כשקר או כלא מאומת; הוא אינו נתון לבדיקת ההצעה. אם ניסוח שכנוע כולל גם עובדה מפורשת, חלץ רק את העובדה. לכל פריט החזר claim, quote ו-field: שם שדה קנוני אחד מתוך רשימת השדות אם הטענה מסבירה פער מסוים; אם אין קשר ברור לשדה מסוים, החזר field:null. אל תסיק קשר ממילים כלליות בלבד. quote חייב להיות ציטוט מדויק. אל תמציא או תסיק עובדות. אם אין טענות עובדתיות כאלה, החזר מערך ריק. החזר את כל המפתחות, כולל unverifiedClaims.`,
     proposalText, ProposalExtractionResponseSchema, "proposal_extraction",
   );
   const normalizedProposal = normalizeProposalExtraction(proposal);
@@ -78,17 +76,16 @@ export async function runAnalysis(
   const requirementComparisons = evaluateProposalAgainstRequirements(normalizedProposal.fields, validatedRequirements.requirements);
 
   onStage("recommendation");
-  const modelRecommendation = await requestStructured(
-    client, model,
-      `נסח את כל הטקסטים בעברית בלבד, כולל summary, strengths[].text, strengths[].evidence, weaknesses[].text ו-weaknesses[].evidence. שמור ציטוטי ראיות מדויקים כפי שהופיעו במקור. כל פריט ב-unverifiedClaims הוא טענה או הסבר מפורש של המתווך, ויש להשתמש בציטוט המקורי כראיה. managerNotesForIssueReviewOnly משפיעות רק על weaknesses, על נקודות לבדיקה ועל השורה התחתונה; אין להשתמש בהן ליצירה, שינוי או הסרה של strengths.
+  const recommendationPrompt =
+      `נסח את כל הטקסטים בעברית בלבד, כולל summary, strengths[].text, strengths[].evidence, weaknesses[].text ו-weaknesses[].evidence. שמור ציטוטי ראיות מדויקים כפי שהופיעו במקור. התווית והסיכום הם שני חלקים של אותה המלצה וחייבים להתאים זה לזה. כל פריט ב-unverifiedClaims הוא טענה עובדתית מפורשת של המתווך שאינה ניתנת לאימות מול המאגר; אל תוסיף טענות אחרות לרשימת הממצאים. התעלם מניסוחי שכנוע, המלצות, קריאות לפעולה, הערכות ערך ודחיפות שאינן טוענות עובדה ניתנת לבדיקה, ואל תציג אותן כחולשה, כמידע לא מאומת או כסיבה לבירור. מותר להציג ניסוח שכנועי רק כציטוט בהקשר של ממצא עובדתי אחר, אם הוא נחוץ להבנתו. managerNotesForIssueReviewOnly משפיעות רק על weaknesses, על נקודות לבדיקה ועל השורה התחתונה; אין להשתמש בהן ליצירה, שינוי או הסרה של strengths.
 databaseComparisons ו-requirementComparisons הם נתוני הטבלאות שחושבו בקוד. הצג אותם כפי שהם, ואל תשתמש בהערות מנהל כדי לשנות או לפרש מחדש ערך או סטטוס בטבלה.
 הערות managerNotesForIssueReviewOnly נועדו אך ורק לבחינת weaknesses ולשורה התחתונה (summary ו-label). עבור כל פריט ב-existingIssueItems, בדוק אם הערה רלוונטית מבהירה את הפער, משנה את משמעותו או מצביעה שהוא טופל. אם היא מראה באופן מספק שהנקודה טופלה, אל תציג אותה כפער פתוח. אם היא מחדדת אך לא פותרת, נסח את הפער המדויק שנותר; אם אין די מידע, ציין מה צריך לברר. הערת מנהל אינה עובדה או ראיה חדשה — אל תמציא תמיכה שאינה קיימת בהצעה או במאגר.
 בנה weaknesses רק לאחר הצלבה של פריטי existingIssueItems עם הערות המנהל הרלוונטיות. ב-summary וב-label הצג את השורה התחתונה לאחר ההתחשבות בהערות. שמור על הכללים: "לא לאשר" רק כאשר דרישת חובה אינה מתקיימת או קיימת סתירה שלא נפתרה; "מוכן לאישור" רק כאשר לא נותרו פערים, טענות לא מאומתות או שאלות פתוחות; אחרת "נדרש בירור".
 נסח המלצה פנימית מתוך הממצאים בלבד, בלי להוסיף עובדות או להעריך אם טענת מתווך נכונה או משכנעת. הערות מנהל אינן משפיעות על נקודות החוזקה.
 הערת מנהל רלוונטית היא ההכרעה הסופית לגבי הפער המתאים לה. אם היא קובעת שהנקודה אינה פער, או שהפער טופל, אל תכלול את הנקודה ב-weaknesses ואל תציג אותה ב-summary כפער פתוח. אם היא מציינת שהפער אמיתי או דורש בירור, השאר אותו בהתאם. השתמש בהערות רק לנקודה שהן מתייחסות אליה; אל תסיק שהערה על פער אחד מבטלת פערים אחרים. התוצאות בטבלאות נשארות כפי שחושבו.
 בחר תווית אחת מתוך "לא לאשר", "מוכן לאישור", "נדרש בירור" לפי הפערים שנותרו לאחר החלת הערות המנהל. אין לכתוב "לא לאשר" רק מפני שהפער משמעותי בעיניך. בחר "לא לאשר" רק אם נותרה דרישת חובה שאינה מתקיימת או סתירה אחרת לנתוני המאגר. "מוכן לאישור" מותר רק כשאין פערים פתוחים, טענות לא מאומתות או שאלות פתוחות. אחרת בחר "נדרש בירור". בסיכום, ציין את השורה התחתונה אחרי התחשבות בהערות.
-החזר JSON בלבד ובדיוק לפי הסכמה. השדה summary הוא משפט חובה שאורכו לפחות תו אחד ומסביר את התווית. strengths ו-weaknesses יהיו מערכים של {text, evidence}. החזר את כל השדות גם כשאין פריטים, עם מערכים ריקים.`,
-      JSON.stringify({
+החזר JSON בלבד ובדיוק לפי הסכמה. השדה summary הוא משפט חובה שאורכו לפחות תו אחד ומסביר את התווית. strengths ו-weaknesses יהיו מערכים של {text, evidence}. החזר את כל השדות גם כשאין פריטים, עם מערכים ריקים.`;
+  const recommendationInput = JSON.stringify({
         databaseComparisons,
         requirementComparisons,
         unparsedRequests: validatedRequirements.unparsedRequests,
@@ -97,24 +94,26 @@ databaseComparisons ו-requirementComparisons הם נתוני הטבלאות ש�
           finding: item.finding,
           managerComment: item.note,
         })),
-      }),
-     RecommendationSchema, "recommendation",
-   );
-  const recommendationFacts = {
-    databaseComparisons,
-    requirementComparisons,
-    unparsedRequests: validatedRequirements.unparsedRequests,
-    unverifiedClaims: proposal.unverifiedClaims,
-  };
-  const label = deriveRecommendationLabel(recommendationFacts);
-  const deterministicSummary = createRecommendationSummary(label, recommendationFacts);
-  const recommendation = {
-    ...modelRecommendation,
-    label: relevantManagerNotes.length ? modelRecommendation.label : label,
-    summary: relevantManagerNotes.length
-      ? modelRecommendation.summary
-      : label === "מוכן לאישור" || label === "לא לאשר" ? deterministicSummary : modelRecommendation.summary,
-  };
+      });
+  let modelRecommendation = await requestStructured(
+    client, model, recommendationPrompt, recommendationInput,
+    RecommendationSchema, "recommendation",
+  );
+  if (!hasConsistentRecommendationSummary(modelRecommendation.label, modelRecommendation.summary)) {
+    modelRecommendation = await requestStructured(
+      client,
+      model,
+      `${recommendationPrompt}
+
+בתשובה הקודמת התווית והסיכום לא תאמו. תקן את ההמלצה כך שהתווית והסיכום יתארו אותה מסקנה, בלי לשנות את הממצאים או להוסיף עובדות.`,
+      JSON.stringify({ recommendation: modelRecommendation, facts: JSON.parse(recommendationInput) }),
+      RecommendationSchema,
+      "recommendation_consistency",
+    );
+    if (!hasConsistentRecommendationSummary(modelRecommendation.label, modelRecommendation.summary)) {
+      throw new Error("invalid_recommendation");
+    }
+  }
 
   return {
     property,
@@ -123,8 +122,27 @@ databaseComparisons ו-requirementComparisons הם נתוני הטבלאות ש�
     requirements: validatedRequirements,
     databaseComparisons,
     requirementComparisons,
-    recommendation,
+    recommendation: modelRecommendation,
   };
+}
+
+function hasConsistentRecommendationSummary(
+  label: ValidatedRecommendation["label"],
+  summary: string,
+): boolean {
+  const normalized = summary.trim();
+  if (!normalized) return false;
+
+  switch (label) {
+    case "נדרש בירור":
+      return /בירור|לבדוק|בדיקה|לברר|לא אומת|לא ניתן לאמת|חסר מידע|פתוח/i.test(normalized)
+        && !/אין (?:פערים|שאלות פתוחות|מה לברר)|ללא (?:פערים|צורך בבירור)|תואמת? במלוא(?:ה|ם)/i.test(normalized);
+    case "מוכן לאישור":
+      return !/נדרש בירור|דורש בירור|צריך לברר|צריך לבדוק|לא אומת|לא ניתן לאמת|חסר מידע|פער פתוח/i.test(normalized);
+    case "לא לאשר":
+      return /לא לאשר|לא עומד|אינה מתקיימת|אינו מתקיים|סתירה|נכשל|נדחה/i.test(normalized)
+        && !/מוכן לאישור|עומד בכל הדרישות|תואמת? במלוא(?:ה|ם)/i.test(normalized);
+  }
 }
 
 export function buildRecommendationSummary(
