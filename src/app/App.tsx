@@ -206,8 +206,8 @@ function ReviewPage(props: {
           </div>
           <div className="field-group">
             <label htmlFor="broker-proposal"><span>הצעת המתווך</span><span className="field-tag">BROKER PROPOSAL</span></label>
-            <textarea id="broker-proposal" aria-label="הצעת המתווך" value={props.proposalText} onChange={(event) => props.setProposalText(event.target.value)} placeholder="הדביקו את הצעת המתווך. יש לכלול מזהה נכס ופרטים שהוצגו ללקוח..." rows={6} />
-            <div className="field-foot"><span>מזהה הנכס צריך להופיע בתוך ההצעה.</span><span>{props.proposalText.length} תווים</span></div>
+            <textarea id="broker-proposal" aria-label="הצעת המתווך" value={props.proposalText} onChange={(event) => props.setProposalText(event.target.value)} placeholder="לדוגמה: דירת 3 חדרים בתל אביב, מזהה נכס DEMO-001, בשטח 78 מ״ר ובמחיר 3,250,000 ₪..." rows={6} />
+            <div className="field-foot"><span>מזהה הנכס צריך להופיע בתוך ההצעה. לדוגמה: DEMO-001.</span><span>{props.proposalText.length} תווים</span></div>
           </div>
           <form onSubmit={(event) => { event.preventDefault(); props.onRun(); }}>
             <div className="field-group api-field">
