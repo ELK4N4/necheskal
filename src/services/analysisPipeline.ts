@@ -80,10 +80,10 @@ export async function runAnalysis(
       `נסח את כל הטקסטים בעברית בלבד, כולל summary, strengths[].text, strengths[].evidence, weaknesses[].text ו-weaknesses[].evidence. שמור ציטוטי ראיות מדויקים כפי שהופיעו במקור. התווית והסיכום הם שני חלקים של אותה המלצה וחייבים להתאים זה לזה. כל פריט ב-unverifiedClaims הוא טענה עובדתית מפורשת של המתווך שאינה ניתנת לאימות מול המאגר; אל תוסיף טענות אחרות לרשימת הממצאים. התעלם מניסוחי שכנוע, המלצות, קריאות לפעולה, הערכות ערך ודחיפות שאינן טוענות עובדה ניתנת לבדיקה, ואל תציג אותן כחולשה, כמידע לא מאומת או כסיבה לבירור. מותר להציג ניסוח שכנועי רק כציטוט בהקשר של ממצא עובדתי אחר, אם הוא נחוץ להבנתו. managerNotesForIssueReviewOnly משפיעות רק על weaknesses, על נקודות לבדיקה ועל השורה התחתונה; אין להשתמש בהן ליצירה, שינוי או הסרה של strengths.
 databaseComparisons ו-requirementComparisons הם נתוני הטבלאות שחושבו בקוד. הצג אותם כפי שהם, ואל תשתמש בהערות מנהל כדי לשנות או לפרש מחדש ערך או סטטוס בטבלה.
 הערות managerNotesForIssueReviewOnly נועדו אך ורק לבחינת weaknesses ולשורה התחתונה (summary ו-label). עבור כל פריט ב-existingIssueItems, בדוק אם הערה רלוונטית מבהירה את הפער, משנה את משמעותו או מצביעה שהוא טופל. אם היא מראה באופן מספק שהנקודה טופלה, אל תציג אותה כפער פתוח. אם היא מחדדת אך לא פותרת, נסח את הפער המדויק שנותר; אם אין די מידע, ציין מה צריך לברר. הערת מנהל אינה עובדה או ראיה חדשה — אל תמציא תמיכה שאינה קיימת בהצעה או במאגר.
-בנה weaknesses רק לאחר הצלבה של פריטי existingIssueItems עם הערות המנהל הרלוונטיות. ב-summary וב-label הצג את השורה התחתונה לאחר ההתחשבות בהערות. שמור על הכללים: "לא לאשר" רק כאשר דרישת חובה אינה מתקיימת או קיימת סתירה שלא נפתרה; "מוכן לאישור" רק כאשר לא נותרו פערים, טענות לא מאומתות או שאלות פתוחות; אחרת "נדרש בירור".
+ההחלטה היא שלך, ולא נגזרת אוטומטית מסטטוסי ההשוואה. בחן את תוכן ההצעה וההסברים העובדתיים של המתווך. הסבר רלוונטי עשוי לשנות את משמעות הפער: למשל, אם הוא מסביר למה נתון נראה שונה, ייתכן שנכון לבחור "נדרש בירור" במקום "לא לאשר". אל תסמן הסבר כמאומת רק מפני שהמתווך אמר אותו. בחר "לא לאשר" כשיש סתירה מהותית או דרישת חובה שלא קוימה ואין הסבר שמצדיק העברת ההחלטה לבירור; בחר "נדרש בירור" כשיש הסבר שצריך לבדוק, מידע לא מאומת או פער פתוח; "מוכן לאישור" רק כשאין פערים פתוחים, טענות לא מאומתות או שאלות פתוחות.
 נסח המלצה פנימית מתוך הממצאים בלבד, בלי להוסיף עובדות או להעריך אם טענת מתווך נכונה או משכנעת. הערות מנהל אינן משפיעות על נקודות החוזקה.
 הערת מנהל רלוונטית היא ההכרעה הסופית לגבי הפער המתאים לה. אם היא קובעת שהנקודה אינה פער, או שהפער טופל, אל תכלול את הנקודה ב-weaknesses ואל תציג אותה ב-summary כפער פתוח. אם היא מציינת שהפער אמיתי או דורש בירור, השאר אותו בהתאם. השתמש בהערות רק לנקודה שהן מתייחסות אליה; אל תסיק שהערה על פער אחד מבטלת פערים אחרים. התוצאות בטבלאות נשארות כפי שחושבו.
-בחר תווית אחת מתוך "לא לאשר", "מוכן לאישור", "נדרש בירור" לפי הפערים שנותרו לאחר החלת הערות המנהל. אין לכתוב "לא לאשר" רק מפני שהפער משמעותי בעיניך. בחר "לא לאשר" רק אם נותרה דרישת חובה שאינה מתקיימת או סתירה אחרת לנתוני המאגר. "מוכן לאישור" מותר רק כשאין פערים פתוחים, טענות לא מאומתות או שאלות פתוחות. אחרת בחר "נדרש בירור". בסיכום, ציין את השורה התחתונה אחרי התחשבות בהערות.
+ה-summary חייב להסביר במפורש את הסיבה לתווית. אם בחרת "נדרש בירור", ציין איזה הסבר או נתון צריך לבדוק. אם בחרת "לא לאשר", ציין את הסתירה או דרישת החובה ואת הסיבה שהסבר המתווך לא פתר אותה. אל תחזיר סיכום כללי שאינו תואם לתווית.
 החזר JSON בלבד ובדיוק לפי הסכמה. השדה summary הוא משפט חובה שאורכו לפחות תו אחד ומסביר את התווית. strengths ו-weaknesses יהיו מערכים של {text, evidence}. החזר את כל השדות גם כשאין פריטים, עם מערכים ריקים.`;
   const recommendationInput = JSON.stringify({
         databaseComparisons,
@@ -101,25 +101,22 @@ databaseComparisons ו-requirementComparisons הם נתוני הטבלאות ש�
     unparsedRequests: validatedRequirements.unparsedRequests,
     unverifiedClaims: proposal.unverifiedClaims,
   };
-  let modelRecommendation = await requestStructured(
+  const modelRecommendation = await requestStructured(
     client, model, recommendationPrompt, recommendationInput,
     RecommendationSchema, "recommendation",
   );
-  if (!isRecommendationConsistent(modelRecommendation, recommendationFacts, relevantManagerNotes)) {
-    modelRecommendation = await requestStructured(
-      client,
-      model,
-      `${recommendationPrompt}
-
-בתשובה הקודמת ההמלצה לא תאמה לממצאים הפתוחים ולהערות המנהל. תקן את התווית והסיכום כך שישקפו את כל הממצאים שעדיין פתוחים, בלי לשנות את הממצאים או להוסיף עובדות.`,
-      JSON.stringify({ recommendation: modelRecommendation, facts: JSON.parse(recommendationInput) }),
-      RecommendationSchema,
-      "recommendation_consistency",
-    );
-  }
-  if (!isRecommendationConsistent(modelRecommendation, recommendationFacts, relevantManagerNotes)) {
-    throw new Error("invalid_recommendation");
-  }
+  const activeIssues = buildActiveRecommendationIssues(recommendationFacts, relevantManagerNotes);
+  const label = deriveAnalysisRecommendationLabel(recommendationFacts, activeIssues);
+  const recommendation = {
+    ...modelRecommendation,
+    label,
+    summary: buildAnalysisRecommendationSummary(
+      label,
+      activeIssues,
+      recommendationFacts,
+    ),
+    weaknesses: buildRecommendationWeaknesses(recommendationFacts, relevantManagerNotes),
+  };
 
   return {
     property,
@@ -128,8 +125,72 @@ databaseComparisons ו-requirementComparisons הם נתוני הטבלאות ש�
     requirements: validatedRequirements,
     databaseComparisons,
     requirementComparisons,
-    recommendation: modelRecommendation,
+    recommendation,
   };
+}
+
+export function buildRecommendationWeaknesses(
+  facts: {
+    databaseComparisons: ReturnType<typeof compareProposalToDatabase>;
+    requirementComparisons: ReturnType<typeof evaluateProposalAgainstRequirements>;
+    unparsedRequests: z.infer<typeof RequirementsExtractionSchema>["unparsedRequests"];
+    unverifiedClaims: UnverifiedProposalClaim[];
+  },
+  managerNotes: ManagerReviewNote[],
+): ValidatedRecommendation["weaknesses"] {
+  return buildActiveRecommendationIssues(facts, managerNotes).map((issue) => ({
+    text: issue,
+    evidence: issue,
+  }));
+}
+
+function deriveAnalysisRecommendationLabel(
+  facts: {
+    databaseComparisons: ReturnType<typeof compareProposalToDatabase>;
+    requirementComparisons: ReturnType<typeof evaluateProposalAgainstRequirements>;
+    unparsedRequests: z.infer<typeof RequirementsExtractionSchema>["unparsedRequests"];
+    unverifiedClaims: UnverifiedProposalClaim[];
+  },
+  activeIssues: string[],
+): ValidatedRecommendation["label"] {
+  const hasUnresolvedMismatch = facts.databaseComparisons.some((item) =>
+    item.status === "mismatch" && issueIsActive(activeIssues, `${recommendationFieldLabel(item.field)} —`)
+  ) || facts.requirementComparisons.some((item) =>
+    item.status === "mismatch"
+    && item.importance === "must"
+    && issueIsActive(activeIssues, `${recommendationFieldLabel(item.field)} —`)
+  );
+  if (hasUnresolvedMismatch) return "לא לאשר";
+  if (activeIssues.length) return "נדרש בירור";
+  return "מוכן לאישור";
+}
+
+function buildAnalysisRecommendationSummary(
+  label: ValidatedRecommendation["label"],
+  activeIssues: string[],
+  facts: {
+    databaseComparisons: ReturnType<typeof compareProposalToDatabase>;
+    requirementComparisons: ReturnType<typeof evaluateProposalAgainstRequirements>;
+    unparsedRequests: z.infer<typeof RequirementsExtractionSchema>["unparsedRequests"];
+    unverifiedClaims: UnverifiedProposalClaim[];
+  },
+): string {
+  if (label === "מוכן לאישור") {
+    return "לא נותרו פערים פתוחים לאחר בדיקת נתוני ההצעה מול המאגר ודרישות הלקוח.";
+  }
+
+  const details = buildRecommendationSummary(
+    label,
+    facts.databaseComparisons,
+    facts.requirementComparisons,
+    facts.unparsedRequests.length,
+    facts.unverifiedClaims.length,
+    facts.unverifiedClaims,
+  );
+  if (details) return details;
+  return label === "לא לאשר"
+    ? "נמצא פער מהותי שאינו פתור, ולכן אין לאשר את ההצעה."
+    : `נדרש בירור: ${activeIssues.slice(0, 2).join("; ")}.`;
 }
 
 export function isRecommendationConsistent(
@@ -145,20 +206,34 @@ export function isRecommendationConsistent(
   const { label, summary } = recommendation;
   const normalized = summary.trim();
   if (!normalized) return false;
+  const issues = buildActiveRecommendationIssues(facts, managerNotes);
+  if (!issues.length) return label === "מוכן לאישור";
 
-  const hasActiveIssue = buildActiveRecommendationIssues(facts, managerNotes).length > 0;
-  if (label === "מוכן לאישור" && hasActiveIssue) return false;
-  if (label !== "מוכן לאישור" && !hasActiveIssue) return false;
-
-  switch (label) {
-    case "נדרש בירור":
-      return !/אין (?:פערים|שאלות פתוחות|מה לברר)|ללא (?:פערים|צורך בבירור)|תואמת? במלוא(?:ה|ם)/i.test(normalized);
-    case "מוכן לאישור":
-      return !/נדרש בירור|דורש בירור|צריך לברר|צריך לבדוק|לא אומת|לא ניתן לאמת|חסר מידע|פער פתוח/i.test(normalized);
-    case "לא לאשר":
-      return facts.databaseComparisons.some((item) => item.status === "mismatch")
-        || facts.requirementComparisons.some((item) => item.status === "mismatch");
+  if (label === "מוכן לאישור") return false;
+  if (label === "לא לאשר") {
+    const hasUnresolvedCriticalIssue = facts.databaseComparisons.some((item) =>
+      item.status === "mismatch" && issueIsActive(issues, `${recommendationFieldLabel(item.field)} —`)
+    ) || facts.requirementComparisons.some((item) =>
+      item.status === "mismatch"
+      && item.importance === "must"
+      && issueIsActive(issues, `${recommendationFieldLabel(item.field)} —`)
+    );
+    if (!hasUnresolvedCriticalIssue) return false;
   }
+  return summaryReferencesActiveIssue(normalized, issues);
+}
+
+function issueIsActive(issues: string[], prefix: string): boolean {
+  return issues.some((issue) => issue.startsWith(prefix));
+}
+
+function summaryReferencesActiveIssue(summary: string, issues: string[]): boolean {
+  const normalizedSummary = normalizeRecommendationFinding(summary);
+  return issues.some((issue) => {
+    const [field] = issue.split(" —", 1);
+    const normalizedField = normalizeRecommendationFinding(field);
+    return normalizedField.length > 2 && normalizedSummary.includes(normalizedField);
+  });
 }
 
 function buildActiveRecommendationIssues(
@@ -246,6 +321,7 @@ export function buildRecommendationSummary(
     (item) => item.status === "missing" && item.importance === "must",
   );
   const unknowns = requirementComparisons.filter((item) => item.status === "unknown");
+  const missingDatabaseFields = databaseComparisons.filter((item) => item.status === "missing");
   const preferenceMismatches = requirementComparisons.filter(
     (item) => (item.status === "missing" || item.status === "mismatch") && item.importance === "preference",
   );
@@ -258,6 +334,9 @@ export function buildRecommendationSummary(
   }
   if (openMust.length) reasons.push(`חסרה בדיקת חובה: ${formatFields(openMust.map((item) => item.field))}`);
   if (unknowns.length) reasons.push(`נתון לא מאומת: ${formatFields(unknowns.map((item) => item.field))}`);
+  if (missingDatabaseFields.length) {
+    reasons.push(`חסרים פרטים בהצעה ביחס למאגר: ${formatFields(missingDatabaseFields.map((item) => item.field))}`);
+  }
   if (unverifiedClaimCount) {
     const claimDescriptions = unverifiedClaims.map((claim) => claim.claim);
     reasons.push(claimDescriptions.length
@@ -272,7 +351,9 @@ export function buildRecommendationSummary(
   if (!reasons.length) {
     return label === "מוכן לאישור"
       ? "ההצעה תואמת לדרישות ולנתוני המאגר."
-      : recommendationFallback(label);
+      : label === "לא לאשר"
+        ? "נמצאה סתירה מהותית שאינה פתורה."
+        : recommendationFallback(label);
   }
 
   return reasons.slice(0, 2).join("; ").replace(/\.+$/, "") + ".";

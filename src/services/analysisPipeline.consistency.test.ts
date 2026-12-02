@@ -5,7 +5,11 @@ import { evaluateProposalAgainstRequirements } from "../domain/evaluateProposalA
 import type { UnverifiedProposalClaim } from "../domain/proposal.schema";
 import { RequirementsExtractionSchema } from "../domain/requirement.schema";
 import { z } from "zod";
-import { isRecommendationConsistent } from "./analysisPipeline";
+import {
+  buildRecommendationSummary,
+  buildRecommendationWeaknesses,
+  isRecommendationConsistent,
+} from "./analysisPipeline";
 
 const property: Property = {
   propertyId: "DEMO-001",
@@ -39,12 +43,72 @@ function factsWithAccessibilityMissing() {
 }
 
 describe("recommendation consistency", () => {
+  it("builds weaknesses from comparison facts instead of trusting the model list", () => {
+    const facts = factsWithAccessibilityMissing();
+    const weaknesses = buildRecommendationWeaknesses(facts, []);
+
+    expect(weaknesses).toEqual([{
+      text: "נגישות — חסר בהצעה",
+      evidence: "נגישות — חסר בהצעה",
+    }]);
+  });
+
+  it("includes every missing database field in the generated weaknesses", () => {
+    const facts = {
+      ...factsWithAccessibilityMissing(),
+      databaseComparisons: compareProposalToDatabase(property, []),
+    };
+
+    expect(buildRecommendationWeaknesses(facts, []).map((item) => item.text)).toEqual([
+      "עיר — חסר בהצעה",
+      "מחיר — חסר בהצעה",
+      "מספר חדרים — חסר בהצעה",
+      "שטח — חסר בהצעה",
+      "קומה — חסר בהצעה",
+      "מעלית — חסר בהצעה",
+      "חניה — חסר בהצעה",
+      "ממ״ד — חסר בהצעה",
+      "נגישות — חסר בהצעה",
+    ]);
+  });
+
+  it("does not fail because a model summary omits exact field labels", () => {
+    const facts = factsWithAccessibilityMissing();
+
+    expect(isRecommendationConsistent({
+      label: "נדרש בירור",
+      summary: "יש פרטים חסרים שצריך לבדוק לפני אישור ההצעה.",
+      strengths: [],
+      weaknesses: [],
+    }, facts, [])).toBe(false);
+  });
+
+  it("builds an actionable deterministic summary for missing database fields", () => {
+    const facts = factsWithAccessibilityMissing();
+
+    expect(buildRecommendationSummary(
+      "נדרש בירור",
+      facts.databaseComparisons,
+      facts.requirementComparisons,
+      facts.unparsedRequests.length,
+      facts.unverifiedClaims.length,
+      facts.unverifiedClaims,
+    )).toContain("נגישות");
+  });
+
   it("does not accept approval while any database field is missing", () => {
     const facts = factsWithAccessibilityMissing();
 
     expect(isRecommendationConsistent({
       label: "מוכן לאישור",
       summary: "ההצעה תואמת למאגר ללא פערים.",
+      strengths: [],
+      weaknesses: [],
+    }, facts, [])).toBe(false);
+
+    expect(isRecommendationConsistent({
+      label: "לא לאשר",
+      summary: "הנגישות חסרה בהצעה ולכן אין לאשר.",
       strengths: [],
       weaknesses: [],
     }, facts, [])).toBe(false);
@@ -69,5 +133,36 @@ describe("recommendation consistency", () => {
       finding: "נגישות — חסר בהצעת המתווך; במאגר מצוין: כן.",
       note: "נבדק ואושר מול המתווך.",
     }])).toBe(true);
+  });
+
+  it("accepts a model decision to clarify a broker explanation without turning it into a fact", () => {
+    const facts = {
+      ...factsWithAccessibilityMissing(),
+      requirementComparisons: [{
+        field: "parking",
+        operator: "eq" as const,
+        requestedValue: true,
+        proposalValue: false,
+        importance: "must" as const,
+        status: "mismatch" as const,
+        proposalQuote: "אין חניה",
+        requestQuote: "חניה היא חובה",
+        brokerExplanation: "המתווך טוען שקיימת חניה בבניין סמוך",
+      }],
+    };
+
+    expect(isRecommendationConsistent({
+      label: "נדרש בירור",
+      summary: "המתווך מסביר שהחניה נמצאת בבניין סמוך; צריך לבדוק אם היא שייכת לדירה.",
+      strengths: [],
+      weaknesses: [{ text: "החניה אינה חלק מהדירה לפי ההצעה.", evidence: "אין חניה" }],
+    }, facts, [])).toBe(true);
+
+    expect(isRecommendationConsistent({
+      label: "מוכן לאישור",
+      summary: "הכול תואם.",
+      strengths: [],
+      weaknesses: [],
+    }, facts, [])).toBe(false);
   });
 });
