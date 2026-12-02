@@ -19,7 +19,7 @@ describe("recommendation decision rules", () => {
 
   it("requires clarification for any missing proposal field", () => {
     const facts: RecommendationFacts = {
-      databaseComparisons: [{ field: "availableFrom", status: "missing", proposalValue: null, databaseValue: "2027-01-15" }],
+      databaseComparisons: [{ field: "parking", status: "missing", proposalValue: null, databaseValue: true }],
       requirementComparisons: [],
       unparsedRequests: [],
     };
@@ -48,7 +48,7 @@ describe("recommendation decision rules", () => {
       requirementComparisons: [
         { field: "city", status: "mismatch", importance: "must" },
         { field: "parking", status: "missing", importance: "must" },
-        { field: "availableFrom", status: "missing", importance: "must" },
+        { field: "parking", status: "missing", importance: "must" },
       ],
       unparsedRequests: [],
     };
@@ -63,7 +63,7 @@ describe("recommendation decision rules", () => {
         { field: "city", status: "mismatch", proposalValue: "באר שבע", databaseValue: "חולון" },
         { field: "price", status: "mismatch", proposalValue: 1_400_000, databaseValue: 2_140_000 },
       ],
-      requirementComparisons: [{ field: "availableFrom", status: "missing", importance: "must" }],
+      requirementComparisons: [{ field: "parking", status: "missing", importance: "must" }],
       unparsedRequests: [],
       unverifiedClaims: [{ claim: "הדירה משופצת" }],
     };

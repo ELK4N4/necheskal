@@ -82,7 +82,6 @@ describe("buildRecommendationSummary", () => {
     const databaseComparisons = [
       { field: "city", proposalValue: "ירושלים", databaseValue: "רמת גן", status: "mismatch", proposalQuote: "בירושלים" },
       { field: "price", proposalValue: 2_650_000, databaseValue: 2_890_000, status: "mismatch", proposalQuote: "2,650,000 ₪" },
-      { field: "availableFrom", proposalValue: "2027-03-01", databaseValue: "2027-01-15", status: "mismatch", proposalQuote: "1 במרץ 2027" },
     ] satisfies DatabaseComparison[];
     const requirementComparisons = [
       { field: "city", operator: "eq", requestedValue: "ירושלים", proposalValue: "ירושלים", importance: "must", status: "match", proposalQuote: "בירושלים", requestQuote: "בירושלים" },
@@ -91,7 +90,7 @@ describe("buildRecommendationSummary", () => {
     ] satisfies RequirementComparison[];
 
     expect(buildRecommendationSummary("נדרש בירור", databaseComparisons, requirementComparisons, 0, 0))
-      .toBe("סתירות בין הצעת המתווך למאגר: עיר (בהצעה: ירושלים; במאגר: רמת גן), מחיר (בהצעה: ‏2,650,000 ‏₪; במאגר: ‏2,890,000 ‏₪), זמינות מתאריך (בהצעה: 2027-03-01; במאגר: 2027-01-15); חסרה בדיקת חובה: נגישות.");
+      .toBe("סתירות בין הצעת המתווך למאגר: עיר (בהצעה: ירושלים; במאגר: רמת גן), מחיר (בהצעה: ‏2,650,000 ‏₪; במאגר: ‏2,890,000 ‏₪); חסרה בדיקת חובה: נגישות.");
   });
 
   it("does not include an unrelated unverified claim as if it explained a must mismatch", () => {

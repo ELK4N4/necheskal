@@ -21,6 +21,7 @@ import { screenProposal } from "../domain/screenProposal";
 import { requestStructured, type StructuredGeminiClient } from "./geminiClient";
 
 export type AnalysisStage = "screening" | "extraction" | "lookup" | "comparison" | "recommendation";
+export type ManagerReviewNote = { finding: string; note: string };
 export type AnalysisReport = {
   property: Property;
   proposal: Omit<z.infer<typeof ProposalExtractionSchema>, "propertyId"> & { propertyId: string };
@@ -38,6 +39,7 @@ export async function runAnalysis(
   clientRequest: string,
   proposalText: string,
   onStage: (stage: AnalysisStage) => void,
+  managerNotes: ManagerReviewNote[] = [],
 ): Promise<AnalysisReport> {
   onStage("screening");
   const screen = screenProposal(proposalText);
@@ -50,7 +52,7 @@ export async function runAnalysis(
   onStage("extraction");
   const proposal = await requestStructured(
     client, model,
-    `נתח הצעת נדל״ן אחת בלבד והחזר JSON. צטט מילה במילה מתוך הטקסט. החזר propertyId, ציטוט מזהה, fields עבור שדות המאגר שנאמרו במפורש בלבד: propertyId, city, price, rooms, areaSqm, floor, elevator, parking, safeRoom, accessibility, availableFrom. בשדות מספריים price, rooms, areaSqm ו-floor, החזר value כמספר JSON בלבד ללא יחידות, מפרידי אלפים, מטבע או טקסט; לדוגמה, עבור "96 מ״ר" החזר value: 96, ועבור "3.5 חדרים" החזר value: 3.5. עבור availableFrom, חלץ תאריך מפורש גם כשהיום, החודש או השנה כתובים במילים. המר את התאריך ל-ISO מסוג YYYY-MM-DD, תוך התחשבות בהטיות ובצורות כתיב מקובלות של שמות חודשים בעברית. השאר quote כציטוט מדויק ורציף מההצעה. אל תחזיר null רק משום שחלקי התאריך כתובים במילים; החזר null וציטוט ריק רק אם התאריך חסר או עמום ואין דרך חד-משמעית לנרמל אותו. בשדות בוליאניים החזר true או false רק כאשר הטקסט קובע זאת במפורש, אחרת null וציטוט ריק. אל תמציא או תסיק נתונים.
+    `נתח הצעת נדל״ן אחת בלבד והחזר JSON. צטט מילה במילה מתוך הטקסט. החזר propertyId, ציטוט מזהה, fields עבור שדות המאגר שנאמרו במפורש בלבד: propertyId, city, price, rooms, areaSqm, floor, elevator, parking, safeRoom, accessibility. בשדות מספריים price, rooms, areaSqm ו-floor, החזר value כמספר JSON בלבד ללא יחידות, מפרידי אלפים, מטבע או טקסט; לדוגמה, עבור "96 מ״ר" החזר value: 96, ועבור "3.5 חדרים" החזר value: 3.5. השאר quote כציטוט מדויק ורציף מההצעה. בשדות בוליאניים החזר true או false רק כאשר הטקסט קובע זאת במפורש, אחרת null וציטוט ריק. אל תמציא או תסיק נתונים.
 
   בנוסף, חלץ כל טענה מפורשת של המתווך שאי אפשר לאמת מול שדות המאגר, וכן כל הסבר או הצדקה לפער מול בקשת הלקוח, ב-unverifiedClaims. לכל פריט החזר claim, quote ו-field: שם שדה קנוני אחד מתוך רשימת השדות אם הטענה מסבירה פער מסוים; אם אין קשר ברור לשדה מסוים, החזר field:null. אל תסיק קשר ממילים כלליות בלבד. quote חייב להיות ציטוט מדויק. אל תמציא או תסיק עובדות. אם אין טענות או הסברים, החזר מערך ריק. החזר את כל המפתחות, כולל unverifiedClaims.`,
     proposalText, ProposalExtractionResponseSchema, "proposal_extraction",
@@ -61,12 +63,15 @@ export async function runAnalysis(
 
   const requirements = await requestStructured(
     client, model,
-    `חלץ את כל דרישות הלקוח שאפשר לבדוק. השתמש בשמות השדות הקנוניים הבאים בלבד: ${REQUIREMENT_FIELD_GUIDANCE}. למחיר או לתקציב השתמש תמיד ב-price; למספר חדרים השתמש ב-rooms. למועד שבו אפשר להיכנס לנכס, מועד כניסה, כניסה לדירה, פינוי, מסירה או זמינות הנכס השתמש תמיד בשדה availableFrom. אלה ניסוחים שונים לאותה דרישה של מועד זמינות הנכס. אל תסווג אותם כבקשה שאין עליה מידע במאגר אם ניתן לחלץ מהם תאריך. ברירת המחדל היא must. השתמש ב-preference רק כשהלקוח אמר במפורש שזו העדפה. ציטוט evidenceQuote חייב להיות מדויק ורציף. אל תמציא דרישות.
+    `חלץ את כל דרישות הלקוח שאפשר לבדוק. השתמש בשמות השדות הקנוניים הבאים בלבד: ${REQUIREMENT_FIELD_GUIDANCE}. למחיר או לתקציב השתמש תמיד ב-price; למספר חדרים השתמש ב-rooms. ברירת המחדל היא must. השתמש ב-preference רק כשהלקוח אמר במפורש שזו העדפה. ציטוט evidenceQuote חייב להיות מדויק ורציף. אל תמציא דרישות.
 
 אם בקשת הלקוח מתייחסת לפרט שלא מופיע בשדות המאגר, הוסף אותה ל-unparsedRequests עם ציטוט מדויק והסבר בעברית פשוטה. הסבר שהמידע אינו מופיע במאגר ולכן אי אפשר לבדוק את הבקשה, וציין מה צריך לברר. אל תשתמש במונחים טכניים כמו "שדות קנוניים" בהסבר שמוצג למנהל. אל תנחש פרטים שאינם מופיעים בבקשה. החזר אובייקט JSON עם requirements (מערך) ו-unparsedRequests (מערך), גם אם הם ריקים.`,
     clientRequest, RequirementsExtractionResponseSchema, "client_requirements",
   );
   const validatedRequirements = normalizeRequirementsExtraction(requirements);
+  const relevantManagerNotes = managerNotes.filter((item) =>
+    item.finding.trim() && item.note.trim()
+  );
 
   onStage("comparison");
   const databaseComparisons = compareProposalToDatabase(property, normalizedProposal.fields);
@@ -75,16 +80,23 @@ export async function runAnalysis(
   onStage("recommendation");
   const modelRecommendation = await requestStructured(
     client, model,
-      `נסח את כל הטקסטים בעברית בלבד, כולל summary, strengths[].text, strengths[].evidence, weaknesses[].text ו-weaknesses[].evidence. שמור ציטוטי ראיות מדויקים כפי שהופיעו במקור. כל פריט ב-unverifiedClaims הוא טענה או הסבר מפורש של המתווך, ויש להשתמש בציטוט המקורי כראיה.
-נסח המלצה פנימית מתוך הממצאים בלבד, בלי להוסיף עובדות או להעריך אם טענת מתווך נכונה או משכנעת.
-בחר תווית אחת מתוך "לא לאשר", "מוכן לאישור", "נדרש בירור". אם יש לפחות פריט אחד ב-unverifiedClaims, ברירת המחדל היא "נדרש בירור". אין לכתוב "לא לאשר" רק מפני שהפער משמעותי בעיניך. בחר "לא לאשר" רק אם יש דרישת חובה שלא מתקיימת או סתירה אחרת לנתוני המאגר, שאינה תלויה בטענת המתווך ואינה נפתרת על ידה. טענת מתווך לא מאומתת אינה מוכיחה שהנתון שגוי, אך מחייבת בירור. "מוכן לאישור" מותר רק כשאין פערים, טענות לא מאומתות או שאלות פתוחות. בסיכום, ציין בקצרה את הפער ואת טענת המתווך שיש לבדוק, בלי להכריע אם היא נכונה.
+      `נסח את כל הטקסטים בעברית בלבד, כולל summary, strengths[].text, strengths[].evidence, weaknesses[].text ו-weaknesses[].evidence. שמור ציטוטי ראיות מדויקים כפי שהופיעו במקור. כל פריט ב-unverifiedClaims הוא טענה או הסבר מפורש של המתווך, ויש להשתמש בציטוט המקורי כראיה. managerNotesForIssueReviewOnly משפיעות רק על weaknesses, על נקודות לבדיקה ועל השורה התחתונה; אין להשתמש בהן ליצירה, שינוי או הסרה של strengths.
+databaseComparisons ו-requirementComparisons הם נתוני הטבלאות שחושבו בקוד. הצג אותם כפי שהם, ואל תשתמש בהערות מנהל כדי לשנות או לפרש מחדש ערך או סטטוס בטבלה.
+הערות managerNotesForIssueReviewOnly נועדו אך ורק לבחינת weaknesses ולשורה התחתונה (summary ו-label). עבור כל פריט ב-existingIssueItems, בדוק אם הערה רלוונטית מבהירה את הפער, משנה את משמעותו או מצביעה שהוא טופל. אם היא מראה באופן מספק שהנקודה טופלה, אל תציג אותה כפער פתוח. אם היא מחדדת אך לא פותרת, נסח את הפער המדויק שנותר; אם אין די מידע, ציין מה צריך לברר. הערת מנהל אינה עובדה או ראיה חדשה — אל תמציא תמיכה שאינה קיימת בהצעה או במאגר.
+בנה weaknesses רק לאחר הצלבה של פריטי existingIssueItems עם הערות המנהל הרלוונטיות. ב-summary וב-label הצג את השורה התחתונה לאחר ההתחשבות בהערות. שמור על הכללים: "לא לאשר" רק כאשר דרישת חובה אינה מתקיימת או קיימת סתירה שלא נפתרה; "מוכן לאישור" רק כאשר לא נותרו פערים, טענות לא מאומתות או שאלות פתוחות; אחרת "נדרש בירור".
+נסח המלצה פנימית מתוך הממצאים בלבד, בלי להוסיף עובדות או להעריך אם טענת מתווך נכונה או משכנעת. הערות מנהל אינן משפיעות על נקודות החוזקה.
+הערת מנהל רלוונטית היא ההכרעה הסופית לגבי הפער המתאים לה. אם היא קובעת שהנקודה אינה פער, או שהפער טופל, אל תכלול את הנקודה ב-weaknesses ואל תציג אותה ב-summary כפער פתוח. אם היא מציינת שהפער אמיתי או דורש בירור, השאר אותו בהתאם. השתמש בהערות רק לנקודה שהן מתייחסות אליה; אל תסיק שהערה על פער אחד מבטלת פערים אחרים. התוצאות בטבלאות נשארות כפי שחושבו.
+בחר תווית אחת מתוך "לא לאשר", "מוכן לאישור", "נדרש בירור" לפי הפערים שנותרו לאחר החלת הערות המנהל. אין לכתוב "לא לאשר" רק מפני שהפער משמעותי בעיניך. בחר "לא לאשר" רק אם נותרה דרישת חובה שאינה מתקיימת או סתירה אחרת לנתוני המאגר. "מוכן לאישור" מותר רק כשאין פערים פתוחים, טענות לא מאומתות או שאלות פתוחות. אחרת בחר "נדרש בירור". בסיכום, ציין את השורה התחתונה אחרי התחשבות בהערות.
 החזר JSON בלבד ובדיוק לפי הסכמה. השדה summary הוא משפט חובה שאורכו לפחות תו אחד ומסביר את התווית. strengths ו-weaknesses יהיו מערכים של {text, evidence}. החזר את כל השדות גם כשאין פריטים, עם מערכים ריקים.`,
       JSON.stringify({
-        proposalText,
         databaseComparisons,
         requirementComparisons,
         unparsedRequests: validatedRequirements.unparsedRequests,
         unverifiedClaims: proposal.unverifiedClaims,
+        managerNotesForIssueReviewOnly: relevantManagerNotes.map((item) => ({
+          finding: item.finding,
+          managerComment: item.note,
+        })),
       }),
      RecommendationSchema, "recommendation",
    );
@@ -98,8 +110,10 @@ export async function runAnalysis(
   const deterministicSummary = createRecommendationSummary(label, recommendationFacts);
   const recommendation = {
     ...modelRecommendation,
-    label,
-    summary: label === "מוכן לאישור" || label === "לא לאשר" ? deterministicSummary : modelRecommendation.summary,
+    label: relevantManagerNotes.length ? modelRecommendation.label : label,
+    summary: relevantManagerNotes.length
+      ? modelRecommendation.summary
+      : label === "מוכן לאישור" || label === "לא לאשר" ? deterministicSummary : modelRecommendation.summary,
   };
 
   return {
@@ -200,7 +214,6 @@ function formatFields(fields: string[]): string {
     parking: "חניה",
     safeRoom: "ממ״ד",
     accessibility: "נגישות",
-    availableFrom: "זמינות מתאריך",
   };
   return [...new Set(fields)].map((field) => labels[field] ?? field).join(", ");
 }

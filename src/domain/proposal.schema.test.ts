@@ -8,52 +8,6 @@ describe("proposal schemas", () => {
     }).success).toBe(true);
   });
 
-  it("validates ISO dates after normalization", () => {
-    expect(ProposalExtractionSchema.safeParse({
-      proposalCount: 1,
-      readable: true,
-      propertyId: "DEMO-001",
-      propertyIdQuote: "DEMO-001",
-      unverifiedClaims: [],
-      fields: [{ field: "availableFrom", value: "2027-01-01", quote: "01/01/2027" }],
-    }).success).toBe(true);
-  });
-
-  it("normalizes Hebrew month names in broker availability dates", () => {
-    for (const [value, quote] of [
-      ["15 בינואר 2027", "מ־15 בינואר 2027"],
-      ["15 בינואר 2027", "מ-15 בינואר 2027"],
-      ["מ־15 בינואר 2027", "מ־15 בינואר 2027"],
-    ]) {
-      const parsed = normalizeProposalExtraction({
-        proposalCount: 1,
-        readable: true,
-        propertyId: "DEMO-002",
-        propertyIdQuote: "DEMO-002",
-        unverifiedClaims: [],
-        fields: [{ field: "availableFrom", value, quote }],
-      });
-      expect(parsed.fields[0]?.value).toBe("2027-01-15");
-    }
-  });
-
-  it("recovers an availability date from the exact quote if the model leaves its value unnormalized", () => {
-    const parsed = normalizeProposalExtraction({
-      proposalCount: 1,
-      readable: true,
-      propertyId: "DEMO-002",
-      propertyIdQuote: "DEMO-002",
-      unverifiedClaims: [],
-      fields: [{ field: "availableFrom", value: "15 בינואר 2027", quote: "זמינות מ־15 בינואר 2027" }],
-    });
-
-    expect(parsed.fields[0]).toEqual({
-      field: "availableFrom",
-      value: "2027-01-15",
-      quote: "זמינות מ־15 בינואר 2027",
-    });
-  });
-
   it("normalizes a formatted asking price before validating its property type", () => {
     const parsed = normalizeProposalExtraction({
       proposalCount: 1,

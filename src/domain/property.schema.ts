@@ -11,7 +11,6 @@ export const PropertySchema = z.object({
   parking: z.boolean(),
   safeRoom: z.boolean(),
   accessibility: z.boolean(),
-  availableFrom: z.iso.date(),
 }).strict();
 
 export const PropertyListSchema = z.array(PropertySchema)
@@ -34,7 +33,7 @@ export type Property = z.infer<typeof PropertySchema>;
 
 export const PROPERTY_FIELDS = [
   "propertyId", "city", "price", "rooms", "areaSqm", "floor",
-  "elevator", "parking", "safeRoom", "accessibility", "availableFrom",
+  "elevator", "parking", "safeRoom", "accessibility",
 ] as const;
 
 export type PropertyField = typeof PROPERTY_FIELDS[number];
@@ -50,7 +49,6 @@ export const FIELD_LABELS: Record<string, string> = {
   parking: "חניה",
   safeRoom: "ממ״ד",
   accessibility: "נגישות",
-  availableFrom: "זמינות מתאריך",
   balcony: "מרפסת",
   view: "נוף",
 };

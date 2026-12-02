@@ -13,7 +13,6 @@ describe("requirement field normalization", () => {
     ["asking_price", "price"],
     ["max_price", "price"],
     ["budget", "price"],
-    ["available_from", "availableFrom"],
     ["parking", "parking"],
   ])("normalizes %s to its canonical field", (input, expected) => {
     expect(normalizeRequirementField(input)).toBe(expected);
@@ -67,23 +66,6 @@ describe("requirement field normalization", () => {
     expect(result.unparsedRequests).toEqual([
       expect.objectContaining({ quote: "חניה" }),
     ]);
-  });
-
-  it.each([
-    ["available_from", "15 בינואר 2027", "2027-01-15"],
-  ])("normalizes natural-language values for %s", (field, value, expected) => {
-    const result = normalizeRequirementsExtraction({
-      requirements: [{
-        field,
-        operator: "eq",
-        value,
-        importance: "must",
-        evidenceQuote: "דרישה",
-      }],
-      unparsedRequests: [],
-    });
-
-    expect(result.requirements[0]).toMatchObject({ value: expected });
   });
 
   it("matches canonicalized requirements against the broker proposal", () => {

@@ -104,58 +104,8 @@ export function normalizeProposalField(field: z.infer<typeof ProposalFieldSchema
       }
     }
   }
-  if (normalizedField.field === "availableFrom") {
-    const value = typeof normalizedField.value === "string"
-      ? normalizeProposalDate(normalizedField.value)
-      : null;
-    if (!value && !normalizeProposalDate(normalizedField.quote)) return null;
-    return { ...normalizedField, value: value ?? normalizeProposalDate(normalizedField.quote)! };
-  }
-
   if (typeof normalizedField.value !== "string") return normalizedField;
   return normalizedField;
-}
-
-function normalizeProposalDate(value: string): string | null {
-  const source = value.trim();
-  const numeric = source
-    .replace(/^זמינות\s*/u, "")
-    .replace(/^[מלתבוכ][־-]?/u, "")
-    .trim()
-    .replace(/^[מלתבוכ](?=\d)/u, "");
-  if (/^\d{1,2}[./-]\d{1,2}[./-]\d{4}$/.test(numeric)) {
-    const [first, second, year] = numeric.split(/[./-]/).map(Number);
-    const day = first > 12 ? first : second;
-    const month = first > 12 ? second : first;
-    const isoDate = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-    return z.iso.date().safeParse(isoDate).success ? isoDate : null;
-  }
-
-  const hebrewMonths: Record<string, number> = {
-    ינואר: 1, בינואר: 1,
-    פברואר: 2, בפברואר: 2,
-    מרץ: 3, במרץ: 3,
-    אפריל: 4, באפריל: 4,
-    מאי: 5, במאי: 5,
-    יוני: 6, ביוני: 6,
-    יולי: 7, ביולי: 7,
-    אוגוסט: 8, באוגוסט: 8,
-    ספטמבר: 9, בספטמבר: 9,
-    אוקטובר: 10, באוקטובר: 10,
-    נובמבר: 11, בנובמבר: 11,
-    דצמבר: 12, בדצמבר: 12,
-  };
-  const monthPattern = "ינואר|בינואר|פברואר|בפברואר|מרץ|במרץ|אפריל|באפריל|מאי|במאי|יוני|ביוני|יולי|ביולי|אוגוסט|באוגוסט|ספטמבר|בספטמבר|אוקטובר|באוקטובר|נובמבר|בנובמבר|דצמבר|בדצמבר";
-  const hebrew = numeric.match(new RegExp(`^(\\d{1,2})\\s+(?:ב)?(${monthPattern})\\s+(\\d{4})$`));
-  const quotedHebrew = source.match(new RegExp(`(?:^|[^\\d])(?:מ[־-]?\\s*)?(\\d{1,2})\\s+(${monthPattern})\\s+(\\d{4})(?:$|[^\\d])`));
-  const match = hebrew ?? quotedHebrew;
-  if (!match) return null;
-  const [, dayText, monthText, yearText] = match;
-  const day = Number(dayText);
-  const month = hebrewMonths[monthText];
-  const year = Number(yearText);
-  const isoDate = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-  return z.iso.date().safeParse(isoDate).success ? isoDate : null;
 }
 
 export type ProposalField = z.infer<typeof ProposalFieldSchema>;

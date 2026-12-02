@@ -9,8 +9,7 @@
     "elevator": true,
     "parking": false,
     "safeRoom": true,
-    "accessibility": false,
-    "availableFrom": "2026-12-01"
+    "accessibility": false
   },
   {
     "propertyId": "DEMO-002",
@@ -22,8 +21,7 @@
     "elevator": true,
     "parking": true,
     "safeRoom": true,
-    "accessibility": true,
-    "availableFrom": "2027-01-15"
+    "accessibility": true
   },
   {
     "propertyId": "DEMO-003",
@@ -35,8 +33,7 @@
     "elevator": false,
     "parking": true,
     "safeRoom": false,
-    "accessibility": false,
-    "availableFrom": "2026-11-15"
+    "accessibility": false
   },
   {
     "propertyId": "DEMO-004",
@@ -48,8 +45,7 @@
     "elevator": true,
     "parking": true,
     "safeRoom": true,
-    "accessibility": true,
-    "availableFrom": "2026-12-20"
+    "accessibility": true
   },
   {
     "propertyId": "DEMO-005",
@@ -61,7 +57,6 @@
     "elevator": true,
     "parking": false,
     "safeRoom": true,
-    "accessibility": false,
-    "availableFrom": "2027-02-01"
+    "accessibility": false
   }
 ]

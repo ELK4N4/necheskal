@@ -13,7 +13,6 @@ const property: Property = {
   parking: true,
   safeRoom: true,
   accessibility: true,
-  availableFrom: "2027-01-15",
 };
 
 describe("compareProposalToDatabase", () => {
@@ -23,7 +22,7 @@ describe("compareProposalToDatabase", () => {
       { field: "balcony", value: true, quote: "יש מרפסת גדולה" },
     ]);
 
-    expect(comparisons).toHaveLength(10);
+    expect(comparisons).toHaveLength(9);
     expect(comparisons.some((comparison) => comparison.field === "balcony")).toBe(false);
     expect(comparisons.find((comparison) => comparison.field === "rooms")?.status).toBe("match");
   });
