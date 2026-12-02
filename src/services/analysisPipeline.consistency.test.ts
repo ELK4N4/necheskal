@@ -8,6 +8,7 @@ import { z } from "zod";
 import {
   buildRecommendationSummary,
   buildRecommendationWeaknesses,
+  deriveAnalysisRecommendationLabel,
   isRecommendationConsistent,
 } from "./analysisPipeline";
 
@@ -94,6 +95,59 @@ describe("recommendation consistency", () => {
       facts.unverifiedClaims.length,
       facts.unverifiedClaims,
     )).toContain("נגישות");
+  });
+
+  it("routes a broker-explained mandatory mismatch to clarification", () => {
+    const facts = {
+      ...factsWithAccessibilityMissing(),
+      databaseComparisons: factsWithAccessibilityMissing().databaseComparisons.map((item) =>
+        item.field === "city"
+          ? { ...item, proposalValue: "רמת גן", databaseValue: "פתח תקווה", status: "mismatch" as const }
+          : item
+      ),
+      requirementComparisons: [{
+        field: "city",
+        operator: "eq" as const,
+        requestedValue: "פתח תקווה",
+        proposalValue: "רמת גן",
+        importance: "must" as const,
+        status: "mismatch" as const,
+        proposalQuote: "ברמת גן",
+        requestQuote: "בפתח תקווה",
+      }],
+      unverifiedClaims: [{
+        field: "city",
+        claim: "הנכס סמוך לפתח תקווה",
+        quote: "הנכס נמצא על גבול פתח תקווה",
+      }],
+    };
+    const activeIssues = buildRecommendationWeaknesses(facts, []).map((item) => item.text);
+
+    expect(deriveAnalysisRecommendationLabel(facts, activeIssues)).toBe("נדרש בירור");
+  });
+
+  it("rejects when another mismatch remains unexplained", () => {
+    const facts = {
+      ...factsWithAccessibilityMissing(),
+      databaseComparisons: factsWithAccessibilityMissing().databaseComparisons.map((item) =>
+        item.field === "city"
+          ? { ...item, proposalValue: "רמת גן", databaseValue: "פתח תקווה", status: "mismatch" as const }
+          : item
+      ).map((item) =>
+        item.field === "price"
+          ? { ...item, proposalValue: 2_000_000, databaseValue: 2_500_000, status: "mismatch" as const }
+          : item
+      ),
+      requirementComparisons: [],
+      unverifiedClaims: [{
+        field: "city",
+        claim: "הנכס סמוך לפתח תקווה",
+        quote: "הנכס נמצא על גבול פתח תקווה",
+      }],
+    };
+    const activeIssues = buildRecommendationWeaknesses(facts, []).map((item) => item.text);
+
+    expect(deriveAnalysisRecommendationLabel(facts, activeIssues)).toBe("לא לאשר");
   });
 
   it("does not accept approval while any database field is missing", () => {

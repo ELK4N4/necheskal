@@ -135,7 +135,7 @@ describe("recommendation decision rules", () => {
     expect(deriveRecommendationLabel(facts)).toBe("לא לאשר");
   });
 
-  it("requires clarification for a broker-explained mismatch while rejecting a separate unexplained mismatch", () => {
+  it("does not let an explanation for one mismatch excuse a separate unexplained mismatch", () => {
     const facts: RecommendationFacts = {
       databaseComparisons: [
         { field: "city", status: "mismatch", proposalValue: "רמת גן", databaseValue: "פתח תקווה" },

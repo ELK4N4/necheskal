@@ -144,7 +144,7 @@ export function buildRecommendationWeaknesses(
   }));
 }
 
-function deriveAnalysisRecommendationLabel(
+export function deriveAnalysisRecommendationLabel(
   facts: {
     databaseComparisons: ReturnType<typeof compareProposalToDatabase>;
     requirementComparisons: ReturnType<typeof evaluateProposalAgainstRequirements>;
@@ -154,15 +154,30 @@ function deriveAnalysisRecommendationLabel(
   activeIssues: string[],
 ): ValidatedRecommendation["label"] {
   const hasUnresolvedMismatch = facts.databaseComparisons.some((item) =>
-    item.status === "mismatch" && issueIsActive(activeIssues, `${recommendationFieldLabel(item.field)} —`)
+    item.status === "mismatch"
+    && issueIsActive(activeIssues, `${recommendationFieldLabel(item.field)} —`)
+    && !hasBrokerExplanationForField(facts, item.field)
   ) || facts.requirementComparisons.some((item) =>
     item.status === "mismatch"
     && item.importance === "must"
     && issueIsActive(activeIssues, `${recommendationFieldLabel(item.field)} —`)
+    && !hasBrokerExplanationForField(facts, item.field)
   );
   if (hasUnresolvedMismatch) return "לא לאשר";
   if (activeIssues.length) return "נדרש בירור";
   return "מוכן לאישור";
+}
+
+function hasBrokerExplanationForField(
+  facts: {
+    requirementComparisons: ReturnType<typeof evaluateProposalAgainstRequirements>;
+    unverifiedClaims: UnverifiedProposalClaim[];
+  },
+  field: string,
+): boolean {
+  return facts.requirementComparisons.some((item) =>
+    item.field === field && Boolean(item.brokerExplanation?.trim())
+  ) || facts.unverifiedClaims.some((claim) => claim.field === field);
 }
 
 function buildAnalysisRecommendationSummary(
