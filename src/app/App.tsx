@@ -11,7 +11,8 @@ const parsedProperties = PropertyListSchema.safeParse(propertiesJson);
 const propertyData: Property[] = parsedProperties.success ? parsedProperties.data : [];
 const GEMINI_MODEL = "gemini-3.8-flash";
 
-type Page = "review" | "catalog";
+type Page = "review" | "catalog" | "notes";
+type ManagerNote = { id: string; finding: string; note: string; createdAt: number };
 const stages: Array<{ id: AnalysisStage; label: string }> = [
   { id: "screening", label: "בדיקת ההצעה" },
   { id: "lookup", label: "איתור נכס" },
@@ -32,6 +33,20 @@ function App() {
   const [selectedPropertyId, setSelectedPropertyId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [reportInput, setReportInput] = useState<{ clientRequest: string; proposalText: string } | null>(null);
+  const [managerNotes, setManagerNotes] = useState<ManagerNote[]>(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem("dira-manager-notes") ?? "[]");
+      return Array.isArray(saved) ? saved : [];
+    } catch {
+      return [];
+    }
+  });
+  const [reportManagerNotes, setReportManagerNotes] = useState<ManagerNote[]>([]);
+  const [reportGeneration, setReportGeneration] = useState(0);
+  useEffect(() => {
+    localStorage.setItem("dira-manager-notes", JSON.stringify(managerNotes));
+  }, [managerNotes]);
+
   useEffect(() => {
     const onError = (event: ErrorEvent) => console.error("Application error", event.error ?? event.message);
     const onRejection = (event: PromiseRejectionEvent) => console.error("Application promise rejected", event.reason);
@@ -46,6 +61,7 @@ function App() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get("page") === "properties") setPage("catalog");
+    if (params.get("page") === "notes") setPage("notes");
     const propertyId = params.get("propertyId");
     if (propertyId) {
       setSelectedPropertyId(propertyId);
@@ -57,15 +73,25 @@ function App() {
     clientRequest.trim() !== reportInput.clientRequest || proposalText.trim() !== reportInput.proposalText
   ));
 
-  async function handleRun() {
+async function handleRun() {
     if (running || !parsedProperties.success) return;
     setRunning(true);
     setError("");
     setStage("screening");
     try {
-      const result = await runAnalysis(createGeminiClient(apiKey.trim()), GEMINI_MODEL, propertyData, clientRequest.trim(), proposalText.trim(), setStage);
+      const result = await runAnalysis(
+        createGeminiClient(apiKey.trim()),
+        GEMINI_MODEL,
+        propertyData,
+        clientRequest.trim(),
+        proposalText.trim(),
+        setStage,
+        managerNotes,
+      );
       setReport(result);
+      setReportManagerNotes(managerNotes);
       setReportInput({ clientRequest: clientRequest.trim(), proposalText: proposalText.trim() });
+      setReportGeneration((generation) => generation + 1);
     } catch (cause) {
       console.error("[analysis-error] Failed to analyze proposal", cause);
       const message = cause instanceof Error ? cause.message : typeof cause === "string" ? cause : "";
@@ -101,7 +127,7 @@ function App() {
     setPage(next);
     setSelectedPropertyId(null);
     const url = new URL(window.location.href);
-    url.search = next === "catalog" ? "?page=properties" : "";
+    url.search = next === "catalog" ? "?page=properties" : next === "notes" ? "?page=notes" : "";
     window.history.replaceState(null, "", url);
   }
 
@@ -114,7 +140,8 @@ function App() {
         </a>
         <nav className="main-nav" aria-label="ניווט ראשי">
           <button className={page === "review" ? "nav-link active" : "nav-link"} onClick={() => navigate("review")}><Icon name="scan" />בדיקת הצעה</button>
-          <button className={page === "catalog" ? "nav-link active" : "nav-link"} onClick={() => navigate("catalog")}><Icon name="building" />מאגר נכסים <span className="nav-count">05</span></button>
+          <button className={page === "catalog" ? "nav-link active" : "nav-link"} onClick={() => navigate("catalog")}><Icon name="building" />מאגר נכסים</button>
+          <button className={page === "notes" ? "nav-link active" : "nav-link"} onClick={() => navigate("notes")}><Icon name="message" />הערות מנהל</button>
         </nav>
       </header>
 
@@ -127,12 +154,16 @@ function App() {
             proposalText={proposalText} setProposalText={setProposalText}
              running={running} stage={stage} report={report} error={error}
              inputChanged={inputChanged} onRun={handleRun} onOpenProperty={openProperty}
-          />
-        ) : (
+             managerNotes={managerNotes} setManagerNotes={setManagerNotes} reportGeneration={reportGeneration}
+             reportManagerNotes={reportManagerNotes}
+           />
+        ) : page === "catalog" ? (
           <CatalogPage
             properties={propertyData} query={search} setQuery={setSearch}
             selectedPropertyId={selectedPropertyId} setSelectedPropertyId={setSelectedPropertyId}
           />
+        ) : (
+          <ManagerNotesPage notes={managerNotes} setNotes={setManagerNotes} />
         )}
       </main>
       <footer className="footer"><span>נכסקל <span className="footer-sep">·</span> כלי עזר לקבלת החלטות</span></footer>
@@ -146,6 +177,10 @@ function ReviewPage(props: {
   proposalText: string; setProposalText: (value: string) => void;
   running: boolean; stage: AnalysisStage | null; report: AnalysisReport | null; error: string;
   inputChanged: boolean; onRun: () => void; onOpenProperty: (id: string) => void;
+  managerNotes: ManagerNote[];
+  setManagerNotes: (notes: ManagerNote[]) => void;
+  reportGeneration: number;
+  reportManagerNotes: ManagerNote[];
 }) {
   const ready = !props.running;
   return (
@@ -192,7 +227,7 @@ function ReviewPage(props: {
           </form>
         </section>
       </div>
-      {props.report && <ReportView report={props.report} onOpenProperty={props.onOpenProperty} />}
+      {props.report && <ReportView key={props.reportGeneration} report={props.report} onOpenProperty={props.onOpenProperty} managerNotes={props.managerNotes} reportManagerNotes={props.reportManagerNotes} setManagerNotes={props.setManagerNotes} />}
     </>
   );
 }
@@ -202,25 +237,31 @@ function StageProgress({ stage }: { stage: AnalysisStage }) {
   return <div className="stage-progress" aria-live="polite">{stages.map((item, index) => <div className={index < current ? "stage done" : index === current ? "stage current" : "stage"} key={item.id}><span>{index < current ? <Icon name="check" /> : String(index + 1).padStart(2, "0")}</span>{item.label}</div>)}</div>;
 }
 
-function ReportView({ report, onOpenProperty }: {
+function ReportView({ report, onOpenProperty, managerNotes, reportManagerNotes, setManagerNotes }: {
   report: AnalysisReport;
   onOpenProperty: (id: string) => void;
+  managerNotes: ManagerNote[];
+  reportManagerNotes: ManagerNote[];
+  setManagerNotes: (notes: ManagerNote[]) => void;
 }) {
   const labelClass = report.recommendation.label === "מוכן לאישור" ? "recommendation-ready" : report.recommendation.label === "לא לאשר" ? "recommendation-stop" : "recommendation-review";
   return <section className="report-section">
      <div className="report-title"><div><h2>דוח בדיקת הצעה</h2><p>השוואת ההצעה מול המאגר ודרישות הלקוח</p></div><span className="report-property">נכס <button onClick={() => onOpenProperty(report.property.propertyId)}>{report.property.propertyId}<Icon name="external" /></button></span></div>
      <div className="report-grid">
-       <ComparisonTable title="הצעה מול המאגר" subtitle="בדיקת נתוני המתווך מול רשומת הנכס" rows={report.databaseComparisons} kind="database" />
-       <ComparisonTable title="הצעה מול דרישות הלקוח" subtitle="בדיקת הדרישות מול פרטי ההצעה" rows={report.requirementComparisons} kind="requirements" />
+        <ComparisonTable title="הצעה מול המאגר" subtitle="בדיקת נתוני המתווך מול רשומת הנכס" rows={report.databaseComparisons} kind="database" />
+        <ComparisonTable title="הצעה מול דרישות הלקוח" subtitle="בדיקת הדרישות מול פרטי ההצעה" rows={report.requirementComparisons} kind="requirements" />
     </div>
     <div className="insight-grid">
-      <InsightCard title="נקודות חוזקה" icon="check" items={report.recommendation.strengths} empty="לא זוהו נקודות חוזקה." />
-        <InsightCard
-         title="פערים ונקודות לבדיקה"
-         icon="alert"
-         items={buildIssueItems(report)}
-         empty="לא זוהו פערים או נקודות לבדיקה."
-       />
+        <InsightCard title="נקודות חוזקה" icon="check" items={report.recommendation.strengths} empty="לא זוהו נקודות חוזקה." />
+          <InsightCard
+            title="פערים ונקודות לבדיקה"
+            icon="alert"
+           items={resolveIssueItems(buildIssueItems(report), reportManagerNotes)}
+            empty="לא זוהו פערים או נקודות לבדיקה."
+            allowNotes
+            managerNotes={managerNotes}
+            setManagerNotes={setManagerNotes}
+          />
      </div>
      <div className={`recommendation-card ${labelClass}`}><div className="recommendation-icon"><Icon name={report.recommendation.label === "מוכן לאישור" ? "check" : "alert"} /></div><div className="recommendation-main"><span className="recommendation-overline">המלצה למנהל</span><h3>{report.recommendation.label}</h3><p>{report.recommendation.summary}</p></div><div className="recommendation-note"><Icon name="info" /> ההמלצה אינה החלטה סופית</div></div>
    </section>;
@@ -260,6 +301,24 @@ function buildIssueItems(report: AnalysisReport): string[] {
   return issues;
 }
 
+function resolveIssueItems(issues: string[], notes: ManagerNote[]): string[] {
+  const activeIssues = [...issues];
+  for (const note of notes) {
+    const finding = normalizeFinding(note.finding);
+    const issueIndex = activeIssues.findIndex((issue) =>
+      issue === note.finding || normalizeFinding(issue).includes(finding) || finding.includes(normalizeFinding(issue))
+    );
+    if (issueIndex < 0) continue;
+    // Manager notes are the final human judgment for the matching finding.
+    activeIssues.splice(issueIndex, 1);
+  }
+  return activeIssues;
+}
+
+function normalizeFinding(value: string): string {
+  return value.toLocaleLowerCase("he-IL").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+}
+
 function ComparisonTable({ title, subtitle, rows, kind }: {
   title: string; subtitle: string; rows: DatabaseComparison[] | RequirementComparison[]; kind: "database" | "requirements";
 }) {
@@ -286,10 +345,60 @@ function StatusBadge({ status, preferenceMismatch = false }: { status: string; p
   return <span className={`status-badge status-${status}${preferenceMismatch ? " status-preference" : ""}`}><i />{labels[status] ?? status}</span>;
 }
 
-function InsightCard({ title, icon, items, empty }: {
+function InsightCard({ title, icon, items, empty, allowNotes = false, managerNotes = [], setManagerNotes }: {
   title: string; icon: string; items: Array<string | { text: string; evidence: string }>; empty: string;
+  allowNotes?: boolean;
+  managerNotes?: ManagerNote[];
+  setManagerNotes?: (notes: ManagerNote[]) => void;
 }) {
-  return <section className="insight-card"><h3><span className={`insight-icon insight-${icon}`}><Icon name={icon} /></span>{title}<small>{String(items.length).padStart(2, "0")}</small></h3>{items.length ? <ol className="insight-list">{items.map((item, index) => <li key={index}><span className="insight-list-number">{String(index + 1).padStart(2, "0")}</span><span className="insight-list-text">{typeof item === "string" ? item : `${item.text} — ״${item.evidence}״`}</span></li>)}</ol> : <p className="empty-note">{empty}</p>}</section>;
+  return <section className="insight-card"><h3><span className={`insight-icon insight-${icon}`}><Icon name={icon} /></span>{title}<small>{String(items.length).padStart(2, "0")}</small></h3>{items.length ? <ol className="insight-list">{items.map((item, index) => {
+    const finding = typeof item === "string" ? item : `${item.text} — ״${item.evidence}״`;
+    return <li key={index}><span className="insight-list-number">{String(index + 1).padStart(2, "0")}</span><div className="insight-list-content"><span className="insight-list-text">{finding}</span>{allowNotes && setManagerNotes && <FindingNote finding={finding} notes={managerNotes} setNotes={setManagerNotes} />}</div></li>;
+  })}</ol> : <p className="empty-note">{empty}</p>}</section>;
+}
+
+function FindingNote({ finding, notes, setNotes }: { finding: string; notes: ManagerNote[]; setNotes: (notes: ManagerNote[]) => void }) {
+  const [draft, setDraft] = useState("");
+  const existing = notes.find((item) => item.finding === finding);
+  function saveNote() {
+    const value = draft.trim();
+    if (!value || existing) return;
+    setNotes([...notes, { id: crypto.randomUUID(), finding, note: value, createdAt: Date.now() }]);
+    setDraft("");
+  }
+  return <div className="finding-note">
+    {existing ? <div className="finding-note-saved"><span>{existing.note}</span><button type="button" onClick={() => setNotes(notes.filter((item) => item.id !== existing.id))} aria-label="מחיקת הערה">×</button></div> : <>
+      <input value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="הערת מנהל לנקודה" aria-label={`הערת מנהל: ${finding}`} />
+      <button type="button" onClick={saveNote} aria-label="שמור הערה" title="שמור הערה" disabled={!draft.trim()}>✓</button>
+    </>}
+  </div>;
+}
+
+function ManagerNotesPage({ notes, setNotes }: { notes: ManagerNote[]; setNotes: (notes: ManagerNote[]) => void }) {
+  const [finding, setFinding] = useState("");
+  const [note, setNote] = useState("");
+  function addNote() {
+    if (!finding.trim() || !note.trim()) return;
+    setNotes([...notes, { id: crypto.randomUUID(), finding: finding.trim(), note: note.trim(), createdAt: Date.now() }]);
+    setFinding("");
+    setNote("");
+  }
+  return <section className="notes-page">
+    <div className="page-heading"><div><h1>הערות מנהל</h1><p>ההערות נשמרות בדפדפן ומשמשות כקלט להרצות הבאות.</p></div></div>
+    <section className="panel notes-add">
+      <h2>הוספת הערה</h2>
+      <label>נקודה לבדיקה<input value={finding} onChange={(event) => setFinding(event.target.value)} placeholder="לדוגמה: טענה שהנכס נמצא על גבול העיר" /></label>
+      <label>הערת מנהל<textarea value={note} onChange={(event) => setNote(event.target.value)} placeholder="הוסיפו הקשר או הנחיה לבדיקה בהמשך" rows={3} /></label>
+      <button className="button button-primary" type="button" onClick={addNote} disabled={!finding.trim() || !note.trim()}>הוספת הערה</button>
+    </section>
+    <section className="notes-list">
+      <h2>הערות שמורות <span>{notes.length}</span></h2>
+      {notes.length ? notes.map((item) => <article className="panel saved-note" key={item.id}>
+        <div><strong>{item.finding}</strong><p>{item.note}</p></div>
+        <button type="button" className="delete-note" onClick={() => setNotes(notes.filter((entry) => entry.id !== item.id))} aria-label="מחיקת הערה">מחיקה</button>
+      </article>) : <p className="empty-note">אין עדיין הערות שמורות.</p>}
+    </section>
+  </section>;
 }
 
 function CatalogPage({ properties, query, setQuery, selectedPropertyId, setSelectedPropertyId }: {
@@ -326,7 +435,6 @@ function CatalogPage({ properties, query, setQuery, selectedPropertyId, setSelec
             {selected && <div className="property-details"><div className="detail-grid">{[
               ["קומה", property.floor], ["מעלית", yesNo(property.elevator)], ["חניה", yesNo(property.parking)],
               ["ממ״ד", yesNo(property.safeRoom)], ["נגישות", yesNo(property.accessibility)],
-              ["זמינות מתאריך", dateFormat(property.availableFrom)],
             ].map(([label, value]) => <div key={label}><small>{label}</small><strong>{value}</strong></div>)}</div></div>}
           </article>;
         })}
@@ -349,7 +457,6 @@ function operatorLabel(operator: string): string {
 }
 function money(value: number): string { return new Intl.NumberFormat("he-IL", { style: "currency", currency: "ILS", maximumFractionDigits: 0 }).format(value); }
 function yesNo(value: boolean): string { return value ? "יש" : "אין"; }
-function dateFormat(value: string): string { return new Intl.DateTimeFormat("he-IL", { day: "numeric", month: "long", year: "numeric" }).format(new Date(`${value}T12:00:00`)); }
 
 function Icon({ name }: { name: string }) {
   const common = { width: 18, height: 18, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.7, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true as const };
